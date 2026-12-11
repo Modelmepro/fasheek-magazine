@@ -49,7 +49,7 @@ export const stories: Story[] = [
     author: "Hanae Sato",
     image: "/images/story-column.jpg",
     imageAlt:
-      "A model in a matching yellow cropped hoodie and sweatpants with white pointed boots, standing on a court.",
+      "A model in a matching yellow sweatsuit (cropped hoodie and sweatpants) with white pointed boots, standing on an outdoor basketball court.",
     imageWidth: 1600,
     imageHeight: 2215,
     imagePosition: "center center",
@@ -62,7 +62,7 @@ export const stories: Story[] = [
       },
       {
         kind: "p",
-        text: "Look at her before you try to be her. Yellow, head to ankle. The hoodie stops at the waist so a little skin can speak. The boot is white and pointed, and that boot is the balance. No logo shouting from across the court. This is the far end, the day color is the garment and not a sticker you stuck on black. Do not start there if black is still your whole personality. Walk there in order. Swap every piece in one afternoon and you look assembled. One move. Then the next. Until you can put it on and forget you are being brave.",
+        text: "Look at her before you try to be her. Yellow, head to ankle. The hoodie is cropped above the waist so a little skin can speak. The boot is white and pointed, and that boot is the balance. No logo shouting from across the court. This is the far end, the day color is the garment and not a sticker you stuck on black. Do not start there if black is still your whole personality. Walk there in order. Swap every piece in one afternoon and you look assembled. One move. Then the next. Until you can put it on and forget you are being brave.",
       },
       {
         kind: "h",
@@ -134,7 +134,7 @@ export const stories: Story[] = [
       },
       {
         kind: "p",
-        text: "More color on the body means less story on the face. A strong color already does what a dark lip used to do. It ends the sentence. Add a dark lip, a contoured cheek, and a shiny lid and you have two looks fighting. Keep the mouth close to your own lip. Keep the brow where it grew. Let the skin look like skin in daylight. Hair should clear the collar. A blowout covering the shoulder of a colored coat is a second garment. Slick it, crop it, or tie it low. The yellow hood frames the face because the hair is not also trying to be a hat. When you want an actual hat, that story is waiting. Until then the color is doing the talking. Your head does not have to imitate it.",
+        text: "More color on the body means less story on the face. A strong color already does what a dark lip used to do. It ends the sentence. Add a dark lip, a contoured cheek, and a shiny lid and you have two looks fighting. Keep the mouth close to your own lip. Keep the brow where it grew. Let the skin look like skin in daylight. Hair should clear the collar. A blowout covering the shoulder of a colored coat is a second garment. Slick it, crop it, or tie it low. The yellow hood at the neck frames the face because the hair is slicked back and not also trying to be a hat. When you want an actual hat, that story is waiting. Until then the color is doing the talking. Your head does not have to imitate it.",
       },
       {
         kind: "p",
@@ -151,7 +151,7 @@ export const stories: Story[] = [
     author: "Nia Okonkwo",
     image: "/images/fruit.jpg",
     imageAlt:
-      "A model in a cherry-red dress with a small gold and navy motif, belted, against a flat golden ground.",
+      "A model in a sleeveless cherry-red V-neck dress with a small gold and navy floral motif and a woven tan square-buckle belt, against a flat golden-yellow ground.",
     imageWidth: 1400,
     imageHeight: 1825,
     imagePosition: "center center",
@@ -224,7 +224,7 @@ export const stories: Story[] = [
       },
       {
         kind: "p",
-        text: "Once the print is bigger than a scatter, the waist has to show up. Fruit is round. Clothes that are also round, no belt, no seam, no shoulder, turn your body into more fruit. A belt. A real shoulder. A sharp shoe. A blazer that is tailored and not a costume blazer in the same print. That is the straight face. Put the playful cloth with a serious cut. A silk skirt in raspberry, an oversized black blazer, a pointed pump. That is evening. The same skirt with a straw wedge and a shell necklace is a resort you are not at. Know which day it is. The photograph chooses the serious cut. Shoulders set. Waist marked. Skirt full, but hemmed like a dress.",
+        text: "Once the print is bigger than a scatter, the waist has to show up. Fruit is round. Clothes that are also round, no belt, no seam, no shoulder, turn your body into more fruit. A belt. A real shoulder. A sharp shoe. A blazer that is tailored and not a costume blazer in the same print. That is the straight face. Put the playful cloth with a serious cut. A silk skirt in raspberry, an oversized black blazer, a pointed pump. That is evening. The same skirt with a straw wedge and a shell necklace is a resort you are not at. Know which day it is. The photograph chooses the serious cut. Sleeveless. Waist marked. Skirt full, but hemmed like a dress.",
       },
       {
         kind: "h",
@@ -265,7 +265,7 @@ export const stories: Story[] = [
     author: "Rafael Quinn",
     image: "/images/hats-look.jpg",
     imageAlt:
-      "A model in a bright yellow flowing sundress, a green hat, dark brown shoes, and a long-strap brown purse, full length on a city street.",
+      "A model in a bright yellow flowing sundress, a wide-brimmed green felt hat, dark brown lace-up shoes, and a long-strap brown leather purse, full length on a city street.",
     imageWidth: 720,
     imageHeight: 1280,
     imagePosition: "center center",
@@ -301,7 +301,7 @@ export const stories: Story[] = [
       },
       {
         kind: "p",
-        text: "A bucket is the low crown and the soft brim. It is often right for a long face, or for anyone who wants width without a ceremony. It still has to fit. A bucket in your eyes is not a mood. It is too big. A cap with a real brim, not a logo cap from a gift shop, can be the city hat. Close. Good with a coat. Wrong with a dress that is already trying to be sweet. The hat in the picture is green felt, short brim, worn level and close to the head. It is not the color of the dress. It does not need to be. The yellow is one clean field. The hat is the pop. The brown shoe and the long-strap purse keep it from floating. A wide straw is the other daytime hat, for warm light and a bare shoulder. A tall evening hat is a different instrument. It looks sweet when the rest of you is sweet, and serious when the look is severe. If you are not ready for severe, do not start there. Start with the beret or the straw, on a day you already know how to dress.",
+        text: "A bucket is the low crown and the soft brim. It is often right for a long face, or for anyone who wants width without a ceremony. It still has to fit. A bucket in your eyes is not a mood. It is too big. A cap with a real brim, not a logo cap from a gift shop, can be the city hat. Close. Good with a coat. Wrong with a dress that is already trying to be sweet. The hat in the picture is green felt, wide brim, worn level and close to the head. It is not the color of the dress. It does not need to be. The yellow is one clean field. The hat is the pop. The brown shoe and the long-strap purse keep it from floating. A wide straw is the other daytime hat, for warm light and a bare shoulder. A tall evening hat is a different instrument. It looks sweet when the rest of you is sweet, and serious when the look is severe. If you are not ready for severe, do not start there. Start with the beret or the straw, on a day you already know how to dress.",
       },
       {
         kind: "quote",

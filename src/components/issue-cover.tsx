@@ -176,26 +176,6 @@ export function IssueCover({
             className="block h-auto w-full"
           />
           <div className="pointer-events-none absolute inset-0">
-            <CoverLine
-              story={fruit}
-              tone="pink"
-              showDeck={false}
-              className="pointer-events-auto absolute top-[24%] left-[2%] w-[34%] max-w-none"
-            />
-            <CoverLine
-              story={hats}
-              tone="ink"
-              align="right"
-              showDeck={false}
-              className="pointer-events-auto absolute top-[18%] right-[2%] w-[32%] max-w-none"
-            />
-            <ColumnBadge className="pointer-events-auto absolute top-[36%] right-[4%]" />
-            <CoverLine
-              story={vest}
-              tone="ink"
-              showDeck={false}
-              className="pointer-events-auto absolute bottom-[27%] left-[2%] w-[36%] max-w-none"
-            />
             {column ? (
               <Link
                 href="/letter"
@@ -219,6 +199,25 @@ export function IssueCover({
           </div>
         </div>
       </div>
+
+      {!feature ? (
+        <nav
+          aria-label="Also in this issue"
+          className="mx-auto mt-6 max-w-5xl border-t-2 border-pink/40 px-4 py-5 sm:px-8"
+        >
+          <p className="text-center text-[10px] font-bold tracking-[0.26em] text-teal uppercase">
+            Also in this issue
+          </p>
+          <div className="mt-4 grid grid-cols-2 items-center gap-4 text-center sm:grid-cols-4">
+            <CoverLine story={fruit} tone="pink" showDeck={false} className="mx-auto" />
+            <CoverLine story={hats} tone="ink" showDeck={false} className="mx-auto" />
+            <div className="flex justify-center">
+              <ColumnBadge />
+            </div>
+            <CoverLine story={vest} tone="ink" showDeck={false} className="mx-auto" />
+          </div>
+        </nav>
+      ) : null}
     </section>
   )
 }
