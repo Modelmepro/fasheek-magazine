@@ -20,7 +20,8 @@ Models requested without a prior field list are defined as follows:
 - `AuthorityMandate`: scope type, biometric signature, expiry, revoke timestamp.
 - `PaydayRule`: reserve buffer and default payment mode.
 - `PaydayRun`: status, reserve applied, summary JSON.
-- `RevenueInflow`: amount, source, pending flag, settlement time.
+- `BusinessEntity`: optional Plaid item/account IDs, encrypted Plaid access token, transactions cursor, and Mercury account ID so bank webhooks can map a provider event to the owning entity.
+- `RevenueInflow`: amount, source, pending flag, settlement time, unique provider `externalId`.
 - `PaymentLog`: amount, mode, status, confirmation.
 - `AuditLog`: SHA-256 hash chain (`prevHash`, `entryHash`).
 - `CpaAccessGrant`: hashed token, expiry, revoke timestamp.

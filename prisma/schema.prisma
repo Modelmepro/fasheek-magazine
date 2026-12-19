@@ -152,6 +152,11 @@ model BusinessEntity {
   industry                 String?
   isDefaultPersonal        Boolean @default(false)
   embeddedPayrollCompanyId String?
+  plaidItemId              String?   @unique
+  plaidAccountId           String?   @unique
+  encryptedPlaidAccessToken String?
+  plaidTransactionsCursor  String?
+  mercuryAccountId         String?   @unique
 
   workers            WorkerPayee[]
   billers            Biller[]
@@ -375,6 +380,8 @@ model RevenueInflow {
   settledAt  DateTime?
 
   paydayRuns PaydayRun[]
+
+  @@unique([source, externalId])
 }
 
 model PaymentLog {

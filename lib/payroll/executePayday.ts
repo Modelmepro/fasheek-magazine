@@ -3,6 +3,7 @@ import { ConfigurationError, isDemoMode } from "@/lib/config";
 import { executePaydayWaterfall } from "@/lib/payroll/waterfall";
 import { runEmbeddedW2Payroll } from "@/lib/payroll/embedded";
 import { payContractorAch } from "@/lib/payroll/contractors";
+import { currentDuePayPeriod, obligationPayPeriodKey } from "@/lib/payroll/paySchedule";
 import { getPrismaIfConfigured } from "@/lib/prisma";
 import { appendAuditLog } from "@/lib/security/auditChain";
 import { findActiveMandate, withDecryptedSecret } from "@/lib/security/vaultGuard";
@@ -27,6 +28,7 @@ export async function executeSettledPaydayRun(params: {
       billers: true,
       workers: true,
       obligations: { include: { workerPayee: true } },
+      payrollRunLogs: true,
       user: { include: { subscription: true } },
       revenueInflows: true,
     },
@@ -37,6 +39,37 @@ export async function executeSettledPaydayRun(params: {
   if (!inflow || inflow.pending) {
     throw new Error("Payday waterfall runs only on settled deposits (pending === false).");
   }
+
+  const existingRun = await prisma.paydayRun.findFirst({
+    where: { revenueInflowId: inflow.id, status: "COMPLETED" },
+    orderBy: { completedAt: "desc" },
+  });
+  if (existingRun) {
+    return { run: existingRun, waterfall: existingRun.summaryJson, alreadyCompleted: true };
+  }
+
+  const now = new Date();
+  const paidKeys = new Set(
+    entity.payrollRunLogs.map((row) => `${row.workerPayeeId}:${row.payoutType}:${row.payPeriodKey}`),
+  );
+
+  const dueWorkers = entity.workers.flatMap((worker) => {
+    if (!worker.isActive) return [];
+    const period = currentDuePayPeriod({
+      paySchedule: worker.paySchedule,
+      startDate: worker.startDate,
+      now,
+    });
+    if (!period?.due) return [];
+    if (paidKeys.has(`${worker.id}:REGULAR_PAYROLL:${period.payPeriodKey}`)) return [];
+    return [{ worker, payPeriodKey: period.payPeriodKey }];
+  });
+
+  const dueObligations = entity.obligations.filter((row) => {
+    if (row.status !== "SCHEDULED_ACTIVE") return false;
+    if (row.dueDate.getTime() > now.getTime()) return false;
+    return !paidKeys.has(`${row.workerPayeeId}:CONTRACTUAL_BONUS:${obligationPayPeriodKey(row.id)}`);
+  });
 
   const rule = entity.paydayRules[0];
   const reserveBuffer = rule?.reserveBuffer ?? 0;
@@ -49,13 +82,8 @@ export async function executeSettledPaydayRun(params: {
     },
   });
 
-  const dueWorkers = entity.workers.filter((worker) => worker.isActive);
-  const dueObligations = entity.obligations.filter(
-    (row) => row.status === "SCHEDULED_ACTIVE" && row.dueDate.getTime() <= Date.now() + 1000 * 60 * 60 * 24,
-  );
-
   const payrollItems = [
-    ...dueWorkers.map((worker) => ({
+    ...dueWorkers.map(({ worker }) => ({
       id: `worker:${worker.id}`,
       label: worker.fullName,
       category: "PAYROLL" as const,
@@ -90,9 +118,16 @@ export async function executeSettledPaydayRun(params: {
   try {
     for (const item of waterfall.paid) {
       if (item.id.startsWith("worker:")) {
-        const worker = dueWorkers.find((row) => row.id === item.id.slice(7));
-        if (!worker) continue;
-        await payWorker({ prisma, entity, worker, payoutType: "REGULAR_PAYROLL", amount: item.amount });
+        const due = dueWorkers.find((row) => row.worker.id === item.id.slice(7));
+        if (!due) continue;
+        await payWorker({
+          prisma,
+          entity,
+          worker: due.worker,
+          payoutType: "REGULAR_PAYROLL",
+          amount: item.amount,
+          payPeriodKey: due.payPeriodKey,
+        });
       } else if (item.id.startsWith("obligation:")) {
         const obligation = dueObligations.find((row) => row.id === item.id.slice(11));
         if (!obligation) continue;
@@ -102,6 +137,7 @@ export async function executeSettledPaydayRun(params: {
           worker: obligation.workerPayee,
           payoutType: "CONTRACTUAL_BONUS",
           amount: item.amount,
+          payPeriodKey: obligationPayPeriodKey(obligation.id),
         });
         await prisma.contractObligation.update({
           where: { id: obligation.id },
@@ -212,7 +248,17 @@ async function payWorker(params: {
   };
   payoutType: "REGULAR_PAYROLL" | "CONTRACTUAL_BONUS" | "DISCRETIONARY_BONUS";
   amount: number;
+  payPeriodKey: string;
 }) {
+  const alreadyPaid = await params.prisma.payrollRunLog.findFirst({
+    where: {
+      workerPayeeId: params.worker.id,
+      payoutType: params.payoutType,
+      payPeriodKey: params.payPeriodKey,
+    },
+  });
+  if (alreadyPaid) return;
+
   const mandate = await findActiveMandate({
     userId: params.entity.userId,
     entityId: params.entity.id,
@@ -239,7 +285,7 @@ async function payWorker(params: {
         grossAmount: params.amount,
         employerTaxesWithheld: result.employerTaxes,
         netPaid: result.netPaid,
-        payPeriodKey: new Date().toISOString().slice(0, 10),
+        payPeriodKey: params.payPeriodKey,
         confirmationNumber: result.confirmationNumber,
       },
     });
@@ -269,7 +315,7 @@ async function payWorker(params: {
       grossAmount: params.amount,
       employerTaxesWithheld: 0,
       netPaid: params.amount,
-      payPeriodKey: new Date().toISOString().slice(0, 10),
+      payPeriodKey: params.payPeriodKey,
       confirmationNumber: confirmation.confirmationNumber,
     },
   });

@@ -173,3 +173,62 @@ export async function withDecryptedSecret<T>(
     zeroize(plaintext);
   }
 }
+
+function providerEncryptionContext(entityId: string, purpose: string): Record<string, string> {
+  return { entityId, purpose };
+}
+
+export async function encryptProviderSecret(
+  plaintext: string,
+  entityId: string,
+  purpose: string,
+): Promise<string> {
+  if (isDemoMode()) {
+    throw new ConfigurationError("Demo mode never encrypts or stores live provider tokens.");
+  }
+  const env = requireEnv(["AWS_KMS_KEY_ID"]);
+  const buffer = secretBufferFromString(plaintext);
+  try {
+    const client = kmsClient();
+    const result = await client.send(
+      new EncryptCommand({
+        KeyId: env.AWS_KMS_KEY_ID,
+        Plaintext: buffer,
+        EncryptionContext: providerEncryptionContext(entityId, purpose),
+      }),
+    );
+    if (!result.CiphertextBlob) {
+      throw new Error("KMS encrypt returned no ciphertext.");
+    }
+    return Buffer.from(result.CiphertextBlob).toString("base64");
+  } finally {
+    zeroize(buffer);
+  }
+}
+
+export async function withDecryptedProviderSecret<T>(
+  ciphertextB64: string,
+  entityId: string,
+  purpose: string,
+  execute: (secret: Buffer) => Promise<T>,
+): Promise<T> {
+  if (isDemoMode()) {
+    throw new ConfigurationError("Demo mode never decrypts provider tokens.");
+  }
+  const client = kmsClient();
+  const result = await client.send(
+    new DecryptCommand({
+      CiphertextBlob: Buffer.from(ciphertextB64, "base64"),
+      EncryptionContext: providerEncryptionContext(entityId, purpose),
+    }),
+  );
+  if (!result.Plaintext) {
+    throw new Error("KMS decrypt returned no plaintext.");
+  }
+  const plaintext = Buffer.from(result.Plaintext);
+  try {
+    return await execute(plaintext);
+  } finally {
+    zeroize(plaintext);
+  }
+}
