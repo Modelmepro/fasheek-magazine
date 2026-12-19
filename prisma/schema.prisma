@@ -1,0 +1,442 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum SubscriptionTier {
+  STARTER
+  GROWTH
+  PRIVATE_WEALTH
+  ENTERPRISE_FOUNDING
+  ENTERPRISE_CORE
+  ENTERPRISE_SCALE
+  ENTERPRISE_INSTITUTIONAL
+}
+
+enum WorkerType {
+  W2_EMPLOYEE
+  CONTRACTOR_1099
+}
+
+enum PaySchedule {
+  WEEKLY
+  BIWEEKLY
+  SEMIMONTHLY
+  MONTHLY
+  ON_DEMAND
+}
+
+enum ObligationType {
+  BASE_SALARY
+  SIGNING_BONUS
+  TENURE_ANNIVERSARY_BONUS
+  PERFORMANCE_MILESTONE_BONUS
+}
+
+enum ObligationStatus {
+  PENDING_EMPLOYER_CONFIRMATION
+  SCHEDULED_ACTIVE
+  PAID
+  CANCELLED
+}
+
+enum RecipientScope {
+  ALL_ACTIVE
+  W2_ONLY
+  CONTRACTORS_ONLY
+  SELECTED_WORKERS
+}
+
+enum BonusCalculationMode {
+  PROFIT_PERCENTAGE_POOL
+  FLAT_AMOUNT_PER_PERSON
+  TOTAL_FIXED_POOL
+}
+
+enum BonusTriggerType {
+  SPONTANEOUS_SPOT
+  ANNUAL_PROFIT_SHARE
+  CONTRACTUAL_OBLIGATION
+}
+
+enum PayoutType {
+  REGULAR_PAYROLL
+  CONTRACTUAL_BONUS
+  DISCRETIONARY_BONUS
+}
+
+enum AuthorityScopeType {
+  GLOBAL
+  ENTITY
+  BILLER
+  PAYROLL_W2_1099
+  ANNUAL_PROFIT_BONUS
+  CONTRACT_LEDGER
+}
+
+enum BillerCategory {
+  MORTGAGE_RENT
+  UTILITIES
+  CREDIT_CARDS
+  VENDORS
+}
+
+enum PaymentMode {
+  MINIMUM_DUE
+  FULL_STATEMENT
+}
+
+enum PaydayRunStatus {
+  QUEUED
+  RUNNING
+  COMPLETED
+  FAILED
+  BLOCKED_CONFIG
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  SKIPPED_RESERVE
+  BLOCKED_CONFIG
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String
+  createdAt DateTime @default(now())
+
+  subscription SubscriptionProfile?
+  entities     BusinessEntity[]
+  passkeys     Passkey[]
+  mandates     AuthorityMandate[]
+  auditLogs    AuditLog[]
+  cpaGrants    CpaAccessGrant[]
+  challenges   WebAuthnChallenge[]
+}
+
+model SubscriptionProfile {
+  id     String @id @default(cuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  tier                   SubscriptionTier @default(STARTER)
+  stripeCustomerId       String?          @unique
+  stripeSubscriptionId   String?          @unique
+  subscriptionStatus     String           @default("active")
+  hasUsedStarterTrial    Boolean          @default(false)
+  foundingCohortNumber   Int?             @unique
+  lockedMonthlyRate      Float?
+  rateLockExpiresAt      DateTime?
+  priorYearLateFeesPaid  Float            @default(0)
+  estimatedHourlyValue   Float            @default(250)
+  replacedPayrollMonthlyBenchmark Float   @default(10000)
+  starterTrialEndsAt     DateTime?
+  createdAt              DateTime         @default(now())
+  updatedAt              DateTime         @updatedAt
+}
+
+model BusinessEntity {
+  id                       String  @id @default(cuid())
+  userId                   String
+  user                     User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name                     String
+  einLast4                 String?
+  industry                 String?
+  isDefaultPersonal        Boolean @default(false)
+  embeddedPayrollCompanyId String?
+
+  workers            WorkerPayee[]
+  billers            Biller[]
+  paydayRules        PaydayRule[]
+  paydayRuns         PaydayRun[]
+  revenueInflows     RevenueInflow[]
+  paymentLogs        PaymentLog[]
+  contractLedgers    ContractLedger[]
+  obligations        ContractObligation[]
+  bonusRules         BonusRule[]
+  bonusDisbursements BonusDisbursement[]
+  payrollRunLogs     PayrollRunLog[]
+  mandates           AuthorityMandate[]
+  auditLogs          AuditLog[]
+  cpaGrants          CpaAccessGrant[]
+
+  createdAt DateTime @default(now())
+}
+
+model WorkerPayee {
+  id       String         @id @default(cuid())
+  entityId String
+  entity   BusinessEntity @relation(fields: [entityId], references: [id], onDelete: Cascade)
+
+  workerType               WorkerType
+  fullName                 String
+  email                    String
+  roleTitle                String?
+  startDate                DateTime
+  paySchedule              PaySchedule
+  basePayAmount            Float
+  w9Collected              Boolean     @default(false)
+  encryptedPayoutAccountRef String
+  externalPayrollWorkerId  String?
+  isActive                 Boolean     @default(true)
+
+  contractLedgers ContractLedger[]
+  obligations     ContractObligation[]
+  payrollRunLogs  PayrollRunLog[]
+
+  createdAt DateTime @default(now())
+}
+
+model ContractLedger {
+  id           String         @id @default(cuid())
+  entityId     String
+  entity       BusinessEntity @relation(fields: [entityId], references: [id], onDelete: Cascade)
+  workerPayeeId String
+  workerPayee  WorkerPayee    @relation(fields: [workerPayeeId], references: [id], onDelete: Cascade)
+
+  contractFileUrl      String
+  contractFileHash     String
+  extractedSummaryJson Json
+  employerConfirmed    Boolean   @default(false)
+  employerConfirmedAt  DateTime?
+  biometricSignature   String?
+  employeeNotifiedAt   DateTime?
+
+  obligations ContractObligation[]
+  createdAt   DateTime             @default(now())
+}
+
+model ContractObligation {
+  id               String           @id @default(cuid())
+  contractLedgerId String
+  contractLedger   ContractLedger   @relation(fields: [contractLedgerId], references: [id], onDelete: Cascade)
+  entityId         String
+  entity           BusinessEntity   @relation(fields: [entityId], references: [id], onDelete: Cascade)
+  workerPayeeId    String
+  workerPayee      WorkerPayee      @relation(fields: [workerPayeeId], references: [id], onDelete: Cascade)
+
+  obligationType   ObligationType
+  description      String
+  amount           Float
+  dueDate          DateTime
+  quotedClauseText String
+  status           ObligationStatus @default(PENDING_EMPLOYER_CONFIRMATION)
+  paidAt           DateTime?
+}
+
+model BonusRule {
+  id       String         @id @default(cuid())
+  entityId String
+  entity   BusinessEntity @relation(fields: [entityId], references: [id], onDelete: Cascade)
+
+  mandateId            String               @unique
+  isEnabled            Boolean              @default(true)
+  annualPayoutMonth    Int
+  annualPayoutDay      Int
+  recipientScope       RecipientScope
+  selectedWorkerIds    Json
+  calculationMode      BonusCalculationMode
+  profitSharePercent   Float?
+  fixedAmountValue     Float?
+  minNetProfitThreshold Float
+  maxBonusCap          Float
+}
+
+model BonusDisbursement {
+  id       String         @id @default(cuid())
+  entityId String
+  entity   BusinessEntity @relation(fields: [entityId], references: [id], onDelete: Cascade)
+
+  triggerType         BonusTriggerType
+  recipientScope      RecipientScope
+  totalGrossDisbursed Float
+  recipientCount      Int
+  reasonNote          String?
+  biometricSignature  String
+  executedAt          DateTime         @default(now())
+}
+
+model PayrollRunLog {
+  id           String         @id @default(cuid())
+  entityId     String
+  entity       BusinessEntity @relation(fields: [entityId], references: [id], onDelete: Cascade)
+  workerPayeeId String
+  workerPayee  WorkerPayee    @relation(fields: [workerPayeeId], references: [id], onDelete: Cascade)
+
+  workerType            WorkerType
+  payoutType            PayoutType
+  grossAmount           Float
+  employerTaxesWithheld Float      @default(0)
+  netPaid               Float
+  payPeriodKey          String
+  confirmationNumber    String
+  paidAt                DateTime   @default(now())
+}
+
+model Biller {
+  id       String         @id @default(cuid())
+  entityId String
+  entity   BusinessEntity @relation(fields: [entityId], references: [id], onDelete: Cascade)
+
+  name                   String
+  category               BillerCategory
+  loginUrl               String
+  paymentMode            PaymentMode
+  encryptedVaultRef      String
+  accountLast4           String?
+  lastStatementAmount    Float          @default(0)
+  lastMinimumDue         Float          @default(0)
+  isActive               Boolean        @default(true)
+  createdAt              DateTime       @default(now())
+
+  paymentLogs PaymentLog[]
+  mandates    AuthorityMandate[]
+}
+
+model Passkey {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  credentialId String   @unique
+  publicKey    Bytes
+  counter      BigInt   @default(0)
+  transports   String[]
+  deviceType   String?
+  backedUp     Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  lastUsedAt   DateTime?
+}
+
+model AuthorityMandate {
+  id       String  @id @default(cuid())
+  userId   String
+  user     User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  entityId String?
+  entity   BusinessEntity? @relation(fields: [entityId], references: [id], onDelete: Cascade)
+  billerId String?
+  biller   Biller? @relation(fields: [billerId], references: [id], onDelete: SetNull)
+
+  scopeType           AuthorityScopeType
+  scopeTargetId       String?
+  biometricSignature  String
+  signedAt            DateTime           @default(now())
+  expiresAt           DateTime
+  isActive            Boolean            @default(true)
+  revokedAt           DateTime?
+  createdAt           DateTime           @default(now())
+}
+
+model PaydayRule {
+  id       String         @id @default(cuid())
+  entityId String         @unique
+  entity   BusinessEntity @relation(fields: [entityId], references: [id], onDelete: Cascade)
+
+  reserveBuffer Float
+  paymentMode   PaymentMode
+  isEnabled     Boolean     @default(true)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+}
+
+model PaydayRun {
+  id       String         @id @default(cuid())
+  entityId String
+  entity   BusinessEntity @relation(fields: [entityId], references: [id], onDelete: Cascade)
+  revenueInflowId String?
+  revenueInflow   RevenueInflow? @relation(fields: [revenueInflowId], references: [id], onDelete: SetNull)
+
+  status               PaydayRunStatus @default(QUEUED)
+  reserveBufferApplied Float
+  summaryJson          Json?
+  startedAt            DateTime        @default(now())
+  completedAt          DateTime?
+
+  paymentLogs PaymentLog[]
+}
+
+model RevenueInflow {
+  id       String         @id @default(cuid())
+  entityId String
+  entity   BusinessEntity @relation(fields: [entityId], references: [id], onDelete: Cascade)
+
+  amount     Float
+  source     String
+  pending    Boolean   @default(true)
+  externalId String?
+  receivedAt DateTime  @default(now())
+  settledAt  DateTime?
+
+  paydayRuns PaydayRun[]
+}
+
+model PaymentLog {
+  id       String         @id @default(cuid())
+  entityId String
+  entity   BusinessEntity @relation(fields: [entityId], references: [id], onDelete: Cascade)
+  billerId String?
+  biller   Biller?        @relation(fields: [billerId], references: [id], onDelete: SetNull)
+  paydayRunId String?
+  paydayRun   PaydayRun?  @relation(fields: [paydayRunId], references: [id], onDelete: SetNull)
+
+  amount             Float
+  paymentMode        PaymentMode
+  status             PaymentStatus
+  confirmationNumber String?
+  errorMessage       String?
+  paidAt             DateTime      @default(now())
+}
+
+model AuditLog {
+  id       String  @id @default(cuid())
+  userId   String?
+  user     User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+  entityId String?
+  entity   BusinessEntity? @relation(fields: [entityId], references: [id], onDelete: SetNull)
+
+  action      String
+  payloadJson Json
+  prevHash    String
+  entryHash   String
+  createdAt   DateTime @default(now())
+}
+
+model CpaAccessGrant {
+  id       String  @id @default(cuid())
+  userId   String
+  user     User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  entityId String?
+  entity   BusinessEntity? @relation(fields: [entityId], references: [id], onDelete: Cascade)
+
+  accessTokenHash String    @unique
+  label           String
+  expiresAt       DateTime
+  revokedAt       DateTime?
+  createdAt       DateTime  @default(now())
+}
+
+model WebAuthnChallenge {
+  id         String    @id @default(cuid())
+  userId     String?
+  user       User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  challenge  String
+  purpose    String
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+}
+
+model RequestNonce {
+  id         String    @id
+  purpose    String
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+}

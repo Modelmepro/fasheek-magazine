@@ -1,0 +1,64 @@
+@import "tailwindcss";
+
+:root {
+  --obsidian: #0b0d0c;
+  --charcoal: #141816;
+  --ivory: #f6f1e7;
+  --ivory-muted: #d9d1c3;
+  --emerald: #0f5132;
+  --veridian: #10b981;
+  --line: rgba(246, 241, 231, 0.12);
+}
+
+@theme inline {
+  --color-obsidian: var(--obsidian);
+  --color-charcoal: var(--charcoal);
+  --color-ivory: var(--ivory);
+  --color-ivory-muted: var(--ivory-muted);
+  --color-emerald: var(--emerald);
+  --color-veridian: var(--veridian);
+  --font-sans: var(--font-sans);
+  --font-serif: var(--font-serif);
+}
+
+html,
+body {
+  min-height: 100%;
+  background: var(--obsidian);
+  color: var(--ivory);
+}
+
+body {
+  font-family: var(--font-sans), "IBM Plex Sans", sans-serif;
+}
+
+h1,
+h2,
+h3,
+.brand-serif {
+  font-family: var(--font-serif), "Source Serif 4", serif;
+}
+
+.card {
+  background: linear-gradient(180deg, rgba(246, 241, 231, 0.06), rgba(246, 241, 231, 0.02));
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+}
+
+.btn-primary {
+  background: var(--emerald);
+  color: var(--ivory);
+  border-radius: 999px;
+  padding: 0.75rem 1.25rem;
+  font-weight: 600;
+}
+
+.btn-primary:hover {
+  background: #146c43;
+}
+
+.btn-ghost {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.75rem 1.25rem;
+}

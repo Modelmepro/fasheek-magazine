@@ -1,0 +1,48 @@
+{
+  "name": "veri-clearance",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "prisma generate && next build",
+    "start": "next start",
+    "lint": "eslint",
+    "postinstall": "prisma generate",
+    "db:generate": "prisma generate",
+    "db:push": "prisma db push"
+  },
+  "dependencies": {
+    "@1password/sdk": "^0.6.0",
+    "@aws-sdk/client-kms": "^3.1194.0",
+    "@prisma/client": "^6.19.0",
+    "@simplewebauthn/browser": "^14.2.0",
+    "@simplewebauthn/server": "^14.2.1",
+    "@upstash/qstash": "^2.13.0",
+    "@upstash/ratelimit": "^2.2.4",
+    "@upstash/redis": "^1.41.1",
+    "iron-session": "^9.1.1",
+    "jose": "^6.3.1",
+    "next": "16.5.3",
+    "openai": "^7.80.0",
+    "pdf-parse": "^2.4.5",
+    "plaid": "^53.0.0",
+    "playwright-core": "^1.66.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "resend": "^6.50.0",
+    "stripe": "^23.4.0",
+    "twilio": "^6.4.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/node": "^20",
+    "@types/pdf-parse": "^1.1.5",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^10",
+    "eslint-config-next": "16.5.3",
+    "prisma": "^6.19.0",
+    "tailwindcss": "4.3.3",
+    "typescript": "^5"
+  }
+}

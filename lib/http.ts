@@ -1,0 +1,25 @@
+import { NextResponse } from "next/server";
+import { ConfigurationError } from "@/lib/config";
+
+export function jsonError(message: string, status = 400, extra?: Record<string, unknown>) {
+  return NextResponse.json({ error: message, ...extra }, { status });
+}
+
+export function failClosed(error: unknown) {
+  if (error instanceof ConfigurationError) {
+    return NextResponse.json(
+      {
+        error: error.message,
+        missing: error.missing,
+        failClosed: true,
+      },
+      { status: 503 },
+    );
+  }
+  const message = error instanceof Error ? error.message : "Unexpected error";
+  return NextResponse.json({ error: message, failClosed: true }, { status: 500 });
+}
+
+export function money(amount: number): string {
+  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(amount);
+}
