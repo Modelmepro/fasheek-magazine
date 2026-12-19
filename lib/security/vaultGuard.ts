@@ -28,7 +28,25 @@ function encryptionContext(ctx: VaultContext): Record<string, string> {
   };
 }
 
+export function zeroize(buffer: Buffer | Uint8Array | null | undefined): void {
+  if (!buffer) return;
+  buffer.fill(0);
+}
+
+export function secretBufferFromString(value: string): Buffer {
+  return Buffer.from(value, "utf8");
+}
+
 export async function encryptSecret(plaintext: string, ctx: VaultContext): Promise<string> {
+  const buffer = secretBufferFromString(plaintext);
+  try {
+    return await encryptBuffer(buffer, ctx);
+  } finally {
+    zeroize(buffer);
+  }
+}
+
+export async function encryptBuffer(plaintext: Buffer, ctx: VaultContext): Promise<string> {
   if (isDemoMode()) {
     throw new ConfigurationError(
       "Demo mode never encrypts or stores live vault material. Set AWS KMS keys and disable DEMO_MODE.",
@@ -39,7 +57,7 @@ export async function encryptSecret(plaintext: string, ctx: VaultContext): Promi
   const result = await client.send(
     new EncryptCommand({
       KeyId: env.AWS_KMS_KEY_ID,
-      Plaintext: Buffer.from(plaintext, "utf8"),
+      Plaintext: plaintext,
       EncryptionContext: encryptionContext(ctx),
     }),
   );
@@ -67,13 +85,6 @@ export async function decryptSecret(ciphertextB64: string, ctx: VaultContext): P
   return Buffer.from(result.Plaintext);
 }
 
-export function zeroize(buffer: Buffer | string): void {
-  if (typeof buffer === "string") {
-    return;
-  }
-  buffer.fill(0);
-}
-
 export async function assertActiveBiometricMandate(ctx: VaultContext): Promise<void> {
   const prisma = getPrismaIfConfigured();
   if (!prisma) {
@@ -92,28 +103,73 @@ export async function assertActiveBiometricMandate(ctx: VaultContext): Promise<v
   }
 }
 
+export async function findActiveMandate(params: {
+  userId: string;
+  entityId?: string;
+  billerId?: string;
+  scopes: Array<"GLOBAL" | "ENTITY" | "BILLER" | "PAYROLL_W2_1099" | "ANNUAL_PROFIT_BONUS" | "CONTRACT_LEDGER">;
+}): Promise<{ id: string }> {
+  const prisma = getPrismaIfConfigured();
+  if (!prisma) {
+    throw new ConfigurationError("Mandate lookup requires a live database.");
+  }
+  const mandate = await prisma.authorityMandate.findFirst({
+    where: {
+      userId: params.userId,
+      isActive: true,
+      revokedAt: null,
+      expiresAt: { gt: new Date() },
+      biometricSignature: { not: "" },
+      scopeType: { in: params.scopes },
+      OR: [
+        { scopeType: "GLOBAL" },
+        { entityId: params.entityId ?? undefined },
+        { billerId: params.billerId ?? undefined },
+      ],
+    },
+    orderBy: { signedAt: "desc" },
+  });
+  if (!mandate) {
+    throw new Error("No active biometric AuthorityMandate covers this action.");
+  }
+  return { id: mandate.id };
+}
+
 export async function resolveVaultReference(
   encryptedOpRef: string,
   ctx: VaultContext,
-  execute: (secret: string) => Promise<void>,
+  execute: (secret: Buffer) => Promise<void>,
 ): Promise<void> {
   if (isDemoMode()) {
     throw new ConfigurationError("Demo mode never decrypts vault secrets or calls 1Password.");
   }
   requireEnv(["OP_SERVICE_ACCOUNT_TOKEN"]);
   const plaintext = await decryptSecret(encryptedOpRef, ctx);
-  let secret = plaintext.toString("utf8");
+  let resolved: Buffer | null = null;
   try {
     const client = await createClient({
       auth: process.env.OP_SERVICE_ACCOUNT_TOKEN as string,
       integrationName: "Veri Clearance",
       integrationVersion: "1.0.0",
     });
-    const resolved = await client.secrets.resolve(secret);
+    const resolvedSecret = await client.secrets.resolve(plaintext.toString("utf8"));
+    resolved = secretBufferFromString(resolvedSecret);
     await execute(resolved);
-    secret = "";
   } finally {
-    plaintext.fill(0);
-    secret = "";
+    zeroize(plaintext);
+    zeroize(resolved);
+  }
+}
+
+export async function withDecryptedSecret<T>(
+  ciphertextB64: string,
+  ctx: VaultContext,
+  execute: (secret: Buffer) => Promise<T>,
+): Promise<T> {
+  const plaintext = await decryptSecret(ciphertextB64, ctx);
+  try {
+    return await execute(plaintext);
+  } finally {
+    zeroize(plaintext);
   }
 }

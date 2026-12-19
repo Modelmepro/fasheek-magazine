@@ -1,21 +1,32 @@
 "use client";
 
+import { startAuthentication } from "@simplewebauthn/browser";
 import { useState } from "react";
 
 const SCOPES = ["GLOBAL", "ENTITY", "BILLER", "PAYROLL_W2_1099", "ANNUAL_PROFIT_BONUS", "CONTRACT_LEDGER"];
 
-export function AuthorityGrantForm() {
+export function AuthorityGrantForm({ demo }: { demo: boolean }) {
   const [scopeType, setScopeType] = useState("GLOBAL");
   const [message, setMessage] = useState<string | null>(null);
 
   async function grant() {
+    let webauthnResponse: unknown;
+    if (!demo) {
+      const optionsRes = await fetch("/api/auth/webauthn/assert/options", { method: "POST" });
+      const options = await optionsRes.json();
+      if (!optionsRes.ok) {
+        setMessage(options.error);
+        return;
+      }
+      webauthnResponse = await startAuthentication({ optionsJSON: options });
+    }
     const response = await fetch("/api/authority", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         scopeType,
         entityName: "Company A LLC",
-        biometricSignature: "demo-ui-confirmation",
+        webauthnResponse,
       }),
     });
     const json = await response.json();

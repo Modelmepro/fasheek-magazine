@@ -52,7 +52,7 @@ export async function loadWorkspace() {
           workers: true,
           billers: true,
           obligations: true,
-          contractLedgers: true,
+          contractLedgers: { include: { workerPayee: true, obligations: true } },
         },
       },
       mandates: true,
@@ -99,7 +99,16 @@ export async function loadWorkspace() {
     limits: TIER_LIMITS[user.subscription.tier as TierId],
     entities: user.entities,
     workers: user.entities.flatMap((entity) => entity.workers),
-    contracts: user.entities.flatMap((entity) => entity.contractLedgers),
+    contracts: user.entities.flatMap((entity) =>
+      entity.contractLedgers.map((ledger) => ({
+        ...ledger,
+        workerName: ledger.workerPayee.fullName,
+        entityName: entity.name,
+        extractedSummary: ledger.extractedSummaryJson as {
+          obligations: Array<{ type: string; amount: number; dueDate: string; quotedClauseText: string }>;
+        },
+      })),
+    ),
     obligations: user.entities.flatMap((entity) => entity.obligations),
     billers: user.entities.flatMap((entity) => entity.billers),
     mandates: user.mandates,

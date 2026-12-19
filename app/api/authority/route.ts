@@ -5,6 +5,7 @@ import { isDemoMode } from "@/lib/config";
 import { grantDemoMandate, getDemoMandates } from "@/lib/demo/store";
 import { getPrismaIfConfigured } from "@/lib/prisma";
 import { appendAuditLog } from "@/lib/security/auditChain";
+import { verifyUserAssertion } from "@/lib/auth/assert";
 
 const SCOPES = ["GLOBAL", "ENTITY", "BILLER", "PAYROLL_W2_1099", "ANNUAL_PROFIT_BONUS", "CONTRACT_LEDGER"] as const;
 
@@ -38,13 +39,11 @@ export async function POST(request: Request) {
       entityId?: string;
       entityName?: string;
       biometricSignature?: string;
+      webauthnResponse?: { id?: string };
       expiresAt?: string;
     };
     if (!body.scopeType || !SCOPES.includes(body.scopeType)) {
       return jsonError("A valid scopeType is required.");
-    }
-    if (!body.biometricSignature) {
-      return jsonError("Biometric signature is required to grant an AuthorityMandate.");
     }
     if (guarded.session.demo || isDemoMode()) {
       const mandate = grantDemoMandate(body.scopeType, body.entityName || "Demo entity");
@@ -54,6 +53,13 @@ export async function POST(request: Request) {
         notice: "Demo mandate recorded in memory only. No vault access was granted.",
       });
     }
+    if (!body.webauthnResponse) {
+      return jsonError("WebAuthn biometric signature is required to grant an AuthorityMandate.");
+    }
+    const signature = await verifyUserAssertion({
+      userId: guarded.session.userId,
+      response: body.webauthnResponse,
+    });
     const prisma = getPrismaIfConfigured();
     if (!prisma) return jsonError("Database is required.", 503);
     const mandate = await prisma.authorityMandate.create({
@@ -61,7 +67,7 @@ export async function POST(request: Request) {
         userId: guarded.session.userId,
         entityId: body.entityId,
         scopeType: body.scopeType,
-        biometricSignature: body.biometricSignature,
+        biometricSignature: signature,
         expiresAt: body.expiresAt ? new Date(body.expiresAt) : new Date(Date.now() + 1000 * 60 * 60 * 24 * 365),
       },
     });

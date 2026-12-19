@@ -4,6 +4,8 @@ import { consumeNonce, issueNonce } from "@/lib/security/nonce";
 import { verifyPlaidOrMercury } from "@/lib/webhooks/verify";
 import { getPrismaIfConfigured } from "@/lib/prisma";
 import { isDemoMode } from "@/lib/config";
+import { executeSettledPaydayRun } from "@/lib/payroll/executePayday";
+import { appendAuditLog } from "@/lib/security/auditChain";
 
 export async function POST(request: Request) {
   try {
@@ -12,9 +14,10 @@ export async function POST(request: Request) {
     }
     const rawBody = await request.text();
     verifyPlaidOrMercury(request.headers, rawBody);
-    const nonce = request.headers.get("x-veri-nonce") || (await issueNonce("bank-deposit"));
+    const headerNonce = request.headers.get("x-veri-nonce");
+    const nonce = headerNonce || (await issueNonce("bank-deposit"));
     const fresh = await consumeNonce(nonce, "bank-deposit");
-    if (!fresh && request.headers.get("x-veri-nonce")) {
+    if (!fresh) {
       return jsonError("Webhook nonce already used or expired.", 409);
     }
     const payload = JSON.parse(rawBody) as {
@@ -39,7 +42,21 @@ export async function POST(request: Request) {
         settledAt: payload.pending === false ? new Date() : null,
       },
     });
-    return NextResponse.json({ inflow, settled: inflow.pending === false });
+    await appendAuditLog({
+      entityId: payload.entityId,
+      action: "bank.deposit",
+      payload: { inflowId: inflow.id, pending: inflow.pending, amount: inflow.amount },
+    });
+
+    if (inflow.pending === false) {
+      const payday = await executeSettledPaydayRun({
+        entityId: payload.entityId,
+        revenueInflowId: inflow.id,
+      });
+      return NextResponse.json({ inflow, settled: true, payday });
+    }
+
+    return NextResponse.json({ inflow, settled: false });
   } catch (error) {
     return failClosed(error);
   }

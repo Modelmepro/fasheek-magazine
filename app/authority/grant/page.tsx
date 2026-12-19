@@ -14,7 +14,7 @@ export default async function AuthorityGrantPage() {
         Veri Clearance does not ask for a click on every bill or paycheck.
       </p>
       <div className="card mt-6 p-6">
-        <AuthorityGrantForm />
+        <AuthorityGrantForm demo={workspace.demo} />
       </div>
     </AppShell>
   );

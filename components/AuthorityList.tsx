@@ -1,19 +1,29 @@
 "use client";
 
+import { startAuthentication } from "@simplewebauthn/browser";
 import { useRouter } from "next/navigation";
 
 export function AuthorityList({
+  demo,
   mandates,
 }: {
+  demo: boolean;
   mandates: Array<{ id: string; scopeType: string; entityName: string; isActive: boolean; expiresAt: string }>;
 }) {
   const router = useRouter();
 
   async function revoke(id: string) {
+    let webauthnResponse: unknown;
+    if (!demo) {
+      const optionsRes = await fetch("/api/auth/webauthn/assert/options", { method: "POST" });
+      const options = await optionsRes.json();
+      if (!optionsRes.ok) return;
+      webauthnResponse = await startAuthentication({ optionsJSON: options });
+    }
     await fetch(`/api/authority/${id}/revoke`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ biometricSignature: "demo-ui-confirmation" }),
+      body: JSON.stringify({ webauthnResponse }),
     });
     router.refresh();
   }

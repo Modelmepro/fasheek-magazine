@@ -5,6 +5,9 @@ import { isDemoMode } from "@/lib/config";
 import { runEmbeddedW2Payroll } from "@/lib/payroll/embedded";
 import { payContractorAch } from "@/lib/payroll/contractors";
 import { demoWorkers } from "@/lib/demo/data";
+import { getPrismaIfConfigured } from "@/lib/prisma";
+import { findActiveMandate, withDecryptedSecret } from "@/lib/security/vaultGuard";
+import { appendAuditLog } from "@/lib/security/auditChain";
 
 export async function POST(request: Request) {
   const guarded = await guardApi(request);
@@ -22,14 +25,21 @@ export async function POST(request: Request) {
       });
     }
     if (!body.workerId) return jsonError("workerId is required.");
-    const { getPrismaIfConfigured } = await import("@/lib/prisma");
     const prisma = getPrismaIfConfigured();
     if (!prisma) return jsonError("Database is required.", 503);
     const worker = await prisma.workerPayee.findUnique({
       where: { id: body.workerId },
       include: { entity: true },
     });
-    if (!worker) return jsonError("Worker not found.", 404);
+    if (!worker || worker.entity.userId !== guarded.session.userId) {
+      return jsonError("Worker not found.", 404);
+    }
+    const mandate = await findActiveMandate({
+      userId: guarded.session.userId,
+      entityId: worker.entityId,
+      scopes: ["GLOBAL", "ENTITY", "PAYROLL_W2_1099"],
+    });
+
     if (worker.workerType === "W2_EMPLOYEE") {
       if (!worker.entity.embeddedPayrollCompanyId || !worker.externalPayrollWorkerId) {
         return jsonError("Embedded payroll company and worker IDs are required.", 503);
@@ -40,15 +50,53 @@ export async function POST(request: Request) {
         grossAmount: worker.basePayAmount,
         supplemental: false,
       });
-      return NextResponse.json({ result });
+      const log = await prisma.payrollRunLog.create({
+        data: {
+          entityId: worker.entityId,
+          workerPayeeId: worker.id,
+          workerType: worker.workerType,
+          payoutType: "REGULAR_PAYROLL",
+          grossAmount: worker.basePayAmount,
+          employerTaxesWithheld: result.employerTaxes,
+          netPaid: result.netPaid,
+          payPeriodKey: new Date().toISOString().slice(0, 10),
+          confirmationNumber: result.confirmationNumber,
+        },
+      });
+      await appendAuditLog({
+        userId: guarded.session.userId,
+        entityId: worker.entityId,
+        action: "payroll.run",
+        payload: { payrollRunLogId: log.id },
+      });
+      return NextResponse.json({ result, log });
     }
-    const result = await payContractorAch({
-      destinationAccount: worker.encryptedPayoutAccountRef,
-      amountCents: Math.round(worker.basePayAmount * 100),
-      workerName: worker.fullName,
-      w9Collected: worker.w9Collected,
+
+    const result = await withDecryptedSecret(
+      worker.encryptedPayoutAccountRef,
+      { userId: guarded.session.userId, entityId: worker.entityId, mandateId: mandate.id },
+      async (secret) =>
+        payContractorAch({
+          destinationAccount: secret.toString("utf8"),
+          amountCents: Math.round(worker.basePayAmount * 100),
+          workerName: worker.fullName,
+          w9Collected: worker.w9Collected,
+        }),
+    );
+    const log = await prisma.payrollRunLog.create({
+      data: {
+        entityId: worker.entityId,
+        workerPayeeId: worker.id,
+        workerType: worker.workerType,
+        payoutType: "REGULAR_PAYROLL",
+        grossAmount: worker.basePayAmount,
+        employerTaxesWithheld: 0,
+        netPaid: worker.basePayAmount,
+        payPeriodKey: new Date().toISOString().slice(0, 10),
+        confirmationNumber: result.confirmationNumber,
+      },
     });
-    return NextResponse.json({ result });
+    return NextResponse.json({ result, log });
   } catch (error) {
     return failClosed(error);
   }

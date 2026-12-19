@@ -16,6 +16,7 @@ export default async function AuthoritySettingsPage() {
         </Link>
       </div>
       <AuthorityList
+        demo={workspace.demo}
         mandates={workspace.mandates.map((mandate) => ({
           id: String(mandate.id),
           scopeType: String(mandate.scopeType),

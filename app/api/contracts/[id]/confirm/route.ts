@@ -6,6 +6,7 @@ import { confirmDemoContract } from "@/lib/demo/store";
 import { getPrismaIfConfigured } from "@/lib/prisma";
 import { sendDualTransparencyReceipts } from "@/lib/contracts/transparency";
 import { appendAuditLog } from "@/lib/security/auditChain";
+import { verifyUserAssertion } from "@/lib/auth/assert";
 
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
   const guarded = await guardApi(request);
@@ -13,12 +14,12 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   if (!guarded.session) return jsonError("Authentication required.", 401);
   try {
     const { id } = await context.params;
-    const body = (await request.json()) as { biometricSignature?: string; honor?: boolean };
+    const body = (await request.json()) as {
+      honor?: boolean;
+      webauthnResponse?: { id?: string };
+    };
     if (!body.honor) {
       return jsonError("Employer must explicitly confirm Yes — Confirm & Honor Contract Terms.");
-    }
-    if (!body.biometricSignature && !(guarded.session.demo || isDemoMode())) {
-      return jsonError("WebAuthn biometric signature is required to confirm a ContractLedger.");
     }
     if (guarded.session.demo || isDemoMode()) {
       const contract = confirmDemoContract(id);
@@ -30,14 +31,28 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
           "Demo confirmation recorded in the UI only. Dual-sided email and automated payouts stay blocked without live providers.",
       });
     }
+    if (!body.webauthnResponse) {
+      return jsonError("WebAuthn biometric scan is required to confirm a ContractLedger.");
+    }
+    const signature = await verifyUserAssertion({
+      userId: guarded.session.userId,
+      response: body.webauthnResponse,
+    });
     const prisma = getPrismaIfConfigured();
     if (!prisma) return jsonError("Database is required.", 503);
+    const existing = await prisma.contractLedger.findUnique({
+      where: { id },
+      include: { entity: true },
+    });
+    if (!existing || existing.entity.userId !== guarded.session.userId) {
+      return jsonError("Contract not found.", 404);
+    }
     const ledger = await prisma.contractLedger.update({
       where: { id },
       data: {
         employerConfirmed: true,
         employerConfirmedAt: new Date(),
-        biometricSignature: body.biometricSignature,
+        biometricSignature: signature,
       },
       include: { workerPayee: true, entity: true, obligations: true },
     });
