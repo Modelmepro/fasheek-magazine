@@ -26,6 +26,39 @@ export function getDemoContracts() {
   return store().contracts;
 }
 
+export function findDemoContractByHash(hash: string) {
+  return store().contracts.find((row) => row.contractFileHash === hash) ?? null;
+}
+
+export function updateDemoContractHash(id: string, hash: string) {
+  const contract = store().contracts.find((row) => row.id === id);
+  if (!contract) return null;
+  contract.contractFileHash = hash;
+  return contract;
+}
+
+export function addDemoContract(input: {
+  workerPayeeId: string;
+  workerName: string;
+  entityId: string;
+  entityName: string;
+  contractFileHash: string;
+  extractedSummary: DemoContract["extractedSummary"];
+}) {
+  const contract: DemoContract = {
+    id: `cl-${Date.now()}`,
+    entityId: input.entityId,
+    workerPayeeId: input.workerPayeeId,
+    workerName: input.workerName,
+    entityName: input.entityName,
+    employerConfirmed: false,
+    contractFileHash: input.contractFileHash,
+    extractedSummary: input.extractedSummary,
+  };
+  store().contracts.unshift(contract);
+  return contract;
+}
+
 export function confirmDemoContract(id: string) {
   const contract = store().contracts.find((row) => row.id === id);
   if (!contract) return null;

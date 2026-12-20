@@ -62,3 +62,28 @@ h3,
   border-radius: 999px;
   padding: 0.75rem 1.25rem;
 }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@keyframes contract-progress {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+.contract-progress {
+  animation: contract-progress 1.2s ease-in-out infinite;
+}
