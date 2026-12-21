@@ -4,7 +4,7 @@ Veri Clearance is a multi-entity bill-pay, payroll treasury, AI contract ledger,
 
 ## Local setup
 
-1. Copy `.env.example` to `.env.local`.
+1. Copy `.env.example` to `.env`.
 2. For UI review without provider keys, set `DEMO_MODE=true`. Demo mode never moves money, decrypts vault secrets, or writes live contract files to Supabase Storage.
 3. For live operation, fill every required secret. Missing keys fail closed.
 4. `npm install`

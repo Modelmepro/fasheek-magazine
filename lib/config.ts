@@ -29,17 +29,29 @@ export function optionalEnv(name: string): string | undefined {
   return value ? value : undefined;
 }
 
+export function optionalEnvAlias(...names: string[]): string | undefined {
+  for (const name of names) {
+    const value = optionalEnv(name);
+    if (value) return value;
+  }
+  return undefined;
+}
+
 export function appUrl(): string {
-  return process.env.NEXT_PUBLIC_APP_URL?.trim() || "http://localhost:3000";
+  return optionalEnvAlias("APP_BASE_URL", "NEXT_PUBLIC_APP_URL") || "http://localhost:3000";
 }
 
 export function webauthnRpId(): string {
-  return process.env.WEBAUTHN_RP_ID?.trim() || "localhost";
+  return optionalEnvAlias("RP_ID", "WEBAUTHN_RP_ID") || "localhost";
 }
 
 export function webauthnOrigin(): string {
   return process.env.WEBAUTHN_ORIGIN?.trim() || appUrl();
 }
 
-export const RP_NAME = "Veri Clearance";
+export function supabaseUrl(): string | undefined {
+  return optionalEnvAlias("SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_URL");
+}
+
+export const RP_NAME = process.env.RP_NAME?.trim() || "Veri Clearance";
 export const BRAND = "Veri Clearance";

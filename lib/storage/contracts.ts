@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { ConfigurationError, isDemoMode, optionalEnv, requireEnv } from "@/lib/config";
+import { ConfigurationError, isDemoMode, optionalEnv, requireEnv, supabaseUrl } from "@/lib/config";
 import { encryptBuffer, type VaultContext } from "@/lib/security/vaultGuard";
 
 export const CONTRACTS_VAULT_BUCKET = "veri-contracts-vault";
@@ -8,8 +8,15 @@ function requireLiveStorage(): { url: string; serviceRoleKey: string } {
   if (isDemoMode()) {
     throw new ConfigurationError("Demo mode never stores live contract PDFs.");
   }
-  const env = requireEnv(["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"]);
-  return { url: env.SUPABASE_URL, serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY };
+  const env = requireEnv(["SUPABASE_SERVICE_ROLE_KEY"]);
+  const url = supabaseUrl();
+  if (!url) {
+    throw new ConfigurationError(
+      "Veri Clearance is missing required configuration: SUPABASE_URL or NEXT_PUBLIC_SUPABASE_URL. Live provider calls fail closed until these values are set.",
+      ["SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_URL"],
+    );
+  }
+  return { url, serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY };
 }
 
 export function createContractsStorageClient(): SupabaseClient {
@@ -61,7 +68,14 @@ export async function storeEncryptedContractPdf(params: {
   if (isDemoMode()) {
     throw new ConfigurationError("Demo mode never stores live contract PDFs.");
   }
-  const env = requireEnv(["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"]);
+  const env = requireEnv(["SUPABASE_SERVICE_ROLE_KEY"]);
+  const url = supabaseUrl();
+  if (!url) {
+    throw new ConfigurationError(
+      "Veri Clearance is missing required configuration: SUPABASE_URL or NEXT_PUBLIC_SUPABASE_URL. Live provider calls fail closed until these values are set.",
+      ["SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_URL"],
+    );
+  }
   const bucket = optionalEnv("SUPABASE_CONTRACTS_BUCKET") || CONTRACTS_VAULT_BUCKET;
   const ctx: VaultContext = {
     userId: params.userId,
@@ -70,7 +84,7 @@ export async function storeEncryptedContractPdf(params: {
   };
   const ciphertext = await encryptBuffer(params.buffer, ctx);
   const path = `${params.userId}/${params.entityId}/${params.hash}.pdf.kms`;
-  const response = await fetch(`${env.SUPABASE_URL}/storage/v1/object/${bucket}/${path}`, {
+  const response = await fetch(`${url}/storage/v1/object/${bucket}/${path}`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
